@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>Modem Simulator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Modem Simulator</h1>
+    <div class="container">
+        <div class="control-panel">
+            <h2>Encoder</h2>
+            <textarea id="text-input" rows="5" placeholder="Encodeするテキストを入力..."></textarea>
+            <div class="parameters">
+                <label>BPS: <select id="bps"><option value="300">300</option><option value="1200" selected>1200</option></select></label>
+                <label>Sample Rate: <input type="number" id="sample-rate" value="22050"></label>
+                <label>Freq (0): <input type="number" id="freq-zero" value="1070"></label>
+                <label>Freq (1): <input type="number" id="freq-one" value="1270"></label>
+            </div>
+            <button id="encode-btn">Encode</button>
+            <button id="decode-btn" disabled>Decode</button>
+            <div class="playback-controls">
+                <button id="play-btn" disabled>Play</button>
+                <button id="stop-btn" disabled>Stop</button>
+            </div>
+        </div>
+        <div class="output-panel">
+            <h2>Output</h2>
+            <pre id="output"></pre>
+            <h3>Decoded Text:</h3>
+            <pre id="decoded-text"></pre>
+            <h3>Consistency Check:</h3>
+            <pre id="consistency-check"></pre>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
