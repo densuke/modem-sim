@@ -70,5 +70,28 @@ def test_decode_endpoint(client: TestClient):
     response_data = response.json()
     assert response_data["text"] == original_text
 
+def test_encode_with_noise(client: TestClient):
+    """ノイズパラメータを指定してエンコードするテスト"""
+    base_request = {
+        "text": "A",
+        "bps": 1200,
+        "sample_rate": 22050,
+        "freq_zero": 1070,
+        "freq_one": 1270
+    }
+    
+    # ノイズなし
+    response_clean = client.post("/api/encode", json=base_request)
+    clean_waveform = response_clean.json()['waveform']
+
+    # ノイズあり
+    noisy_request = {**base_request, "snr_db": 20, "impulse_noise_enabled": True}
+    response_noisy = client.post("/api/encode", json=noisy_request)
+    noisy_waveform = response_noisy.json()['waveform']
+
+    assert response_noisy.status_code == 200
+    assert clean_waveform != noisy_waveform
+
+
 
 

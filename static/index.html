@@ -16,6 +16,15 @@
                 <label>Sample Rate: <input type="number" id="sample-rate" value="22050"></label>
                 <label>Freq (0): <input type="number" id="freq-zero" value="1070"></label>
                 <label>Freq (1): <input type="number" id="freq-one" value="1270"></label>
+                <label>BG Noise (SNR):
+                    <select id="snr-db">
+                        <option value="">None</option>
+                        <option value="30">Good (30dB)</option>
+                        <option value="25">Average (25dB)</option>
+                        <option value="20">Poor (20dB)</option>
+                    </select>
+                </label>
+                <label>Impulse Noise: <input type="checkbox" id="impulse-noise"></label>
             </div>
             <button id="encode-btn">Encode</button>
             <button id="decode-btn" disabled>Decode</button>

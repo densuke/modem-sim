@@ -30,6 +30,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const sampleRate = parseInt(document.getElementById('sample-rate').value, 10);
         const freqZero = parseInt(document.getElementById('freq-zero').value, 10);
         const freqOne = parseInt(document.getElementById('freq-one').value, 10);
+        const snrDb = document.getElementById('snr-db').value;
+        const impulseNoiseEnabled = document.getElementById('impulse-noise').checked;
 
         outputEl.textContent = 'Encoding...';
         playBtn.disabled = true;
@@ -39,18 +41,24 @@ document.addEventListener('DOMContentLoaded', () => {
         consistencyCheckEl.textContent = '';
 
         try {
+            const payload = {
+                text: textInput,
+                bps: bps,
+                sample_rate: sampleRate,
+                freq_zero: freqZero,
+                freq_one: freqOne,
+                impulse_noise_enabled: impulseNoiseEnabled,
+            };
+            if (snrDb) {
+                payload.snr_db = parseFloat(snrDb);
+            }
+
             const response = await fetch('/api/encode', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                    text: textInput,
-                    bps: bps,
-                    sample_rate: sampleRate,
-                    freq_zero: freqZero,
-                    freq_one: freqOne,
-                }),
+                body: JSON.stringify(payload),
             });
 
             if (!response.ok) {
