@@ -1,4 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // --- Element Selectors ---
+    const textInput = document.getElementById('text-input');
     const encodeBtn = document.getElementById('encode-btn');
     const playBtn = document.getElementById('play-btn');
     const stopBtn = document.getElementById('stop-btn');
@@ -6,12 +8,43 @@ document.addEventListener('DOMContentLoaded', () => {
     const outputEl = document.getElementById('output');
     const decodedTextEl = document.getElementById('decoded-text');
     const consistencyCheckEl = document.getElementById('consistency-check');
+    const toggleFreqBtn = document.getElementById('toggle-freq-btn');
+    const freqSettings = document.getElementById('freq-settings');
 
+    const paramInputs = [
+        document.getElementById('text-input'),
+        document.getElementById('bps'),
+        document.getElementById('sample-rate'),
+        document.getElementById('freq-zero'),
+        document.getElementById('freq-one'),
+        document.getElementById('snr-db'),
+        document.getElementById('impulse-noise'),
+        document.getElementById('error-correction'),
+    ];
+
+    // --- App State ---
     let waveform = null;
     let audioContext = null;
     let audioSource = null;
 
-    // Function to initialize AudioContext on user gesture
+    // --- UI State Functions ---
+    function updateButtonStates({ decode, play }) {
+        decodeBtn.disabled = !decode;
+        playBtn.disabled = !play;
+        if (!play) {
+            stopBtn.disabled = true;
+        }
+    }
+
+    function handleParameterChange() {
+        updateButtonStates({ decode: false, play: false });
+    }
+
+    function toggleFrequencySettings() {
+        freqSettings.classList.toggle('hidden');
+    }
+
+    // --- Audio Functions ---
     function initAudioContext() {
         if (!audioContext) {
             try {
@@ -23,55 +56,48 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // --- Event Listeners ---
+    paramInputs.forEach(input => {
+        input.addEventListener('input', handleParameterChange);
+    });
+
+    toggleFreqBtn.addEventListener('click', toggleFrequencySettings);
+
     encodeBtn.addEventListener('click', async () => {
-        initAudioContext(); // Initialize on first user interaction
-        const textInput = document.getElementById('text-input').value;
-        const bps = parseInt(document.getElementById('bps').value, 10);
-        const sampleRate = parseInt(document.getElementById('sample-rate').value, 10);
-        const freqZero = parseInt(document.getElementById('freq-zero').value, 10);
-        const freqOne = parseInt(document.getElementById('freq-one').value, 10);
+        initAudioContext();
+        const payload = {
+            text: textInput.value,
+            bps: parseInt(document.getElementById('bps').value, 10),
+            sample_rate: parseInt(document.getElementById('sample-rate').value, 10),
+            freq_zero: parseInt(document.getElementById('freq-zero').value, 10),
+            freq_one: parseInt(document.getElementById('freq-one').value, 10),
+            impulse_noise_enabled: document.getElementById('impulse-noise').checked,
+            error_correction: document.getElementById('error-correction').value,
+        };
         const snrDb = document.getElementById('snr-db').value;
-        const impulseNoiseEnabled = document.getElementById('impulse-noise').checked;
+        if (snrDb) {
+            payload.snr_db = parseFloat(snrDb);
+        }
 
         outputEl.textContent = 'Encoding...';
-        playBtn.disabled = true;
-        stopBtn.disabled = true;
-        decodeBtn.disabled = true;
+        updateButtonStates({ decode: false, play: false });
         decodedTextEl.textContent = '';
         consistencyCheckEl.textContent = '';
 
         try {
-            const payload = {
-                text: textInput,
-                bps: bps,
-                sample_rate: sampleRate,
-                freq_zero: freqZero,
-                freq_one: freqOne,
-                impulse_noise_enabled: impulseNoiseEnabled,
-            };
-            if (snrDb) {
-                payload.snr_db = parseFloat(snrDb);
-            }
-
             const response = await fetch('/api/encode', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             });
-
             if (!response.ok) {
                 const errorData = await response.json();
                 throw new Error(`Encoding failed: ${JSON.stringify(errorData.detail)}`);
             }
-
             const data = await response.json();
             waveform = data.waveform;
             outputEl.textContent = `Encoding successful. Waveform has ${waveform.length} samples.`;
-            playBtn.disabled = false;
-            decodeBtn.disabled = false;
-
+            updateButtonStates({ decode: true, play: true });
         } catch (error) {
             outputEl.textContent = `Error: ${error.message}`;
             console.error('Encoding error:', error);
@@ -79,53 +105,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     decodeBtn.addEventListener('click', async () => {
-        if (!waveform) {
-            alert('Please encode some text first.');
-            return;
-        }
-
+        if (!waveform) return;
         decodedTextEl.textContent = 'Decoding...';
         consistencyCheckEl.textContent = '';
-
-        const bps = parseInt(document.getElementById('bps').value, 10);
-        const sampleRate = parseInt(document.getElementById('sample-rate').value, 10);
-        const freqZero = parseInt(document.getElementById('freq-zero').value, 10);
-        const freqOne = parseInt(document.getElementById('freq-one').value, 10);
-
+        const decodePayload = {
+            waveform: waveform,
+            bps: parseInt(document.getElementById('bps').value, 10),
+            sample_rate: parseInt(document.getElementById('sample-rate').value, 10),
+            freq_zero: parseInt(document.getElementById('freq-zero').value, 10),
+            freq_one: parseInt(document.getElementById('freq-one').value, 10),
+            error_correction: document.getElementById('error-correction').value,
+        };
         try {
             const response = await fetch('/api/decode', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    waveform: waveform,
-                    bps: bps,
-                    sample_rate: sampleRate,
-                    freq_zero: freqZero,
-                    freq_one: freqOne,
-                }),
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(decodePayload),
             });
-
             if (!response.ok) {
                 const errorData = await response.json();
                 throw new Error(`Decoding failed: ${JSON.stringify(errorData.detail)}`);
             }
-
             const data = await response.json();
-            const decodedText = data.text;
-            decodedTextEl.textContent = decodedText;
-
-            // Consistency Check
-            const originalText = document.getElementById('text-input').value;
-            if (originalText === decodedText) {
+            decodedTextEl.textContent = data.text;
+            const originalText = textInput.value;
+            if (originalText === data.text) {
                 consistencyCheckEl.textContent = 'OK: Decoded text matches original text.';
                 consistencyCheckEl.style.color = 'green';
             } else {
                 consistencyCheckEl.textContent = 'NG: Decoded text does not match original text.';
                 consistencyCheckEl.style.color = 'red';
             }
-
         } catch (error) {
             decodedTextEl.textContent = `Error: ${error.message}`;
             console.error('Decoding error:', error);
@@ -134,19 +144,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     playBtn.addEventListener('click', () => {
         if (!waveform || !audioContext) return;
-
-        // Stop any previous sound
-        if (audioSource) {
-            audioSource.stop();
-        }
+        if (audioSource) audioSource.stop();
 
         const audioBuffer = audioContext.createBuffer(1, waveform.length, audioContext.sampleRate);
-        const bufferChannel = audioBuffer.getChannelData(0);
-        
-        // Copy our waveform data to the audio buffer
-        for (let i = 0; i < waveform.length; i++) {
-            bufferChannel[i] = waveform[i];
-        }
+        audioBuffer.getChannelData(0).set(waveform);
 
         audioSource = audioContext.createBufferSource();
         audioSource.buffer = audioBuffer;
@@ -157,7 +158,10 @@ document.addEventListener('DOMContentLoaded', () => {
         stopBtn.disabled = false;
 
         audioSource.onended = () => {
-            playBtn.disabled = false;
+            // Only re-enable play if decode is also enabled (i.e., no param change occurred)
+            if (!decodeBtn.disabled) {
+                playBtn.disabled = false;
+            }
             stopBtn.disabled = true;
             audioSource = null;
         };
@@ -168,4 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
             audioSource.stop(0);
         }
     });
+
+    // --- Initial State Setup ---
+    handleParameterChange(); // Set initial button states
 });
